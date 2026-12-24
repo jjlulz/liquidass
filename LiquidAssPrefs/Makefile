@@ -34,11 +34,3 @@ after-stage::
 	mkdir -p $(THEOS_STAGING_DIR)/Library/PreferenceLoader/Preferences
 	cp Resources/entry.plist $(THEOS_STAGING_DIR)/Library/PreferenceLoader/Preferences/LiquidAssPrefs.plist
 	ldid -S $(THEOS_STAGING_DIR)/Library/PreferenceBundles/LiquidAssPrefs.bundle/LiquidAssPrefs
-ifeq ($(LG_PLATFORM),ios12)
-# The Metal glass renderer ships next to this bundle: a prebuilt Swift dylib plus the shader
-# sources it compiles on the device. The tweak loads it by path and falls back when absent.
-	mkdir -p $(THEOS_STAGING_DIR)/Library/PreferenceBundles/$(BUNDLE_NAME).bundle/LGK
-	cp ../vendor/LiquidGlassKit/LGKCore.dylib ../vendor/LiquidGlassKit/LiquidGlassVertex.metal \
-		../vendor/LiquidGlassKit/LiquidGlassFragment.metal \
-		$(THEOS_STAGING_DIR)/Library/PreferenceBundles/$(BUNDLE_NAME).bundle/LGK/
-endif

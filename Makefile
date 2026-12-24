@@ -130,6 +130,12 @@ ifeq ($(LG_PLATFORM),ios12)
 # renders with blur/tint/rim instead, so nothing is injected into backboardd.
 	@mkdir -p $(THEOS_STAGING_DIR)/usr/include/LiquidAss
 	@cp Shared/LGLiquidGlass.h $(THEOS_STAGING_DIR)/usr/include/LiquidAss/
+# The Metal glass renderer ships inside the preference bundle: a prebuilt Swift dylib
+# plus the shader sources it compiles on the device. The tweak loads it by path.
+	@mkdir -p $(THEOS_STAGING_DIR)/Library/PreferenceBundles/LiquidAssPrefs.bundle/LGK
+	@cp vendor/LiquidGlassKit/LGKCore.dylib vendor/LiquidGlassKit/LiquidGlassVertex.metal \
+		vendor/LiquidGlassKit/LiquidGlassFragment.metal \
+		$(THEOS_STAGING_DIR)/Library/PreferenceBundles/LiquidAssPrefs.bundle/LGK/
 else
 	@test -f $(LG_BACKBOARDD_VENDOR)/$(LG_BACKBOARDD_VARIANT)/LiquidAssBackboardd.dylib || \
 		( echo "missing prebuilt backboardd for $(LG_BACKBOARDD_VARIANT)" >&2; exit 1 )
