@@ -24,21 +24,14 @@ jobs:
           path: theos
           submodules: recursive
 
-      - name: cache sdks
-        id: cache-sdks
-        uses: actions/cache@v4
-        with:
-          path: theos/sdks
-          key: theos-sdks-16.5-v1
-
-      - name: download sdks
-        if: steps.cache-sdks.outputs.cache-hit != 'true'
+      - name: setup sdks
+        # archived sdks come down as a zip; the runners refuse the symlinks it contains,
+        # so the sdk repo is cloned instead and the sdks are copied out of the checkout
         run: |
-          curl -LO https://github.com/theos/sdks/archive/master.zip
-          unzip -q master.zip
+          git clone --depth 1 https://github.com/theos/sdks.git "$RUNNER_TEMP/theos-sdks"
           mkdir -p theos/sdks
-          mv sdks-master/*.sdk theos/sdks/
-          rm -rf master.zip sdks-master
+          find "$RUNNER_TEMP/theos-sdks" -maxdepth 1 -name "*.sdk" -exec cp -R {} theos/sdks/ \;
+          ls theos/sdks
 
       - name: set THEOS env var
         run: echo "THEOS=$GITHUB_WORKSPACE/theos" >> $GITHUB_ENV
