@@ -17,6 +17,7 @@
 @end
 @implementation LGPRootListController
 - (void)reloadRootLocalizedContent {
+    LGStepMark(@"root:reloadContent");
     for (UIView *subview in [self.lg_stackView.arrangedSubviews copy]) {
         [self.lg_stackView removeArrangedSubview:subview];
         [subview removeFromSuperview];
@@ -51,6 +52,15 @@
 }
 - (void)viewDidLoad {
     [super viewDidLoad];
+    LGStepMark(@"root:viewDidLoad");
+    @try {
+        [self lg_buildInterface];
+    } @catch (NSException *exception) {
+        LGPrefsShowFailure(self, exception);
+    }
+}
+
+- (void)lg_buildInterface {
     self.title = LGPrefsAppName();
     self.view.backgroundColor = [UIColor systemGroupedBackgroundColor];
     if ([self respondsToSelector:@selector(table)] && self.table) self.table.hidden = YES;
@@ -67,10 +77,23 @@
 
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
-    LGApplyNavigationBarAppearance(self.navigationItem);
+    @try {
+        LGApplyNavigationBarAppearance(self.navigationItem);
+    } @catch (NSException *exception) {
+        LGPrefsShowFailure(self, exception);
+    }
 }
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
+    LGStepMark(@"root:viewDidAppear");
+    @try {
+        [self lg_refreshOnAppear];
+    } @catch (NSException *exception) {
+        LGPrefsShowFailure(self, exception);
+    }
+}
+
+- (void)lg_refreshOnAppear {
     [self.lg_globalToggle setOn:[self isGlobalEnabled] animated:NO];
     [self updateMenuAvailability];
     [self updateSafeModeAvailability];

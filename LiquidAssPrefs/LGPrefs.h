@@ -11,6 +11,10 @@ FOUNDATION_EXPORT NSString * const kLGPrefsPendingDiscardedNotification;
 FOUNDATION_EXPORT NSString * const kLGPrefsLanguageChangedNotification;
 FOUNDATION_EXPORT NSString * const kLGPrefsLanguageKey;
 
+// breadcrumb trail plus an on-screen report when building the pane throws
+void LGStepMark(NSString *step);
+void LGPrefsShowFailure(UIViewController *controller, NSException *exception);
+
 Class LGPrefsSwitchClass(void);
 Class LGPrefsSliderClass(void);
 

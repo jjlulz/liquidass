@@ -197,6 +197,27 @@ static UIFont *LGIOS12MonospacedDigitFont(id self, SEL _cmd, CGFloat size, CGFlo
     return font ?: [UIFont systemFontOfSize:size weight:weight];
 }
 
+// iOS 13 lets a color or trait collection report whether light/dark changed. Nothing on 12
+// switches appearance at runtime, so the honest answer is always no.
+static BOOL LGIOS12NoDifferentAppearance(id self, SEL _cmd, id other) {
+    return NO;
+}
+
+static UITextField *LGIOS12FirstTextFieldIn(UIView *view) {
+    for (UIView *subview in view.subviews) {
+        if ([subview isKindOfClass:[UITextField class]]) return (UITextField *)subview;
+        UITextField *found = LGIOS12FirstTextFieldIn(subview);
+        if (found) return found;
+    }
+    return nil;
+}
+
+// UISearchBar only grew a public searchTextField in iOS 13; on 12 the same field is buried in
+// its subviews, so hand back whatever text field it actually has.
+static UITextField *LGIOS12SearchTextField(id self, SEL _cmd) {
+    return LGIOS12FirstTextFieldIn((UIView *)self);
+}
+
 static void LGIOS12AddClassMethod(Class cls, SEL selector, IMP implementation) {
     if (!cls || !selector || !implementation) return;
     if ([cls instancesRespondToSelector:selector]) return;
@@ -252,6 +273,14 @@ __attribute__((constructor)) static void LGIOS12InstallUIKitCompatibility(void) 
         Class font = NSClassFromString(@"UIFont");
         LGIOS12AddClassMethod(font, @selector(monospacedSystemFontOfSize:weight:), (IMP)LGIOS12MonospacedFont);
         LGIOS12AddClassMethod(font, @selector(monospacedDigitSystemFontOfSize:weight:), (IMP)LGIOS12MonospacedDigitFont);
+
+        for (NSString *name in @[ @"UITraitCollection", @"UIColor" ]) {
+            LGIOS12AddInstanceMethod(NSClassFromString(name),
+                                     @selector(hasDifferentColorAppearanceComparedToTraitCollection:),
+                                     (IMP)LGIOS12NoDifferentAppearance, "B@:@");
+        }
+        LGIOS12AddInstanceMethod(NSClassFromString(@"UISearchBar"), @selector(searchTextField),
+                                 (IMP)LGIOS12SearchTextField, "@@:");
 
         Class navigationItem = NSClassFromString(@"UINavigationItem");
         for (NSString *name in @[ @"setStandardAppearance:", @"setScrollEdgeAppearance:",
