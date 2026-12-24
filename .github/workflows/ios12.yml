@@ -63,7 +63,11 @@ jobs:
       - name: build (ios12)
         run: |
           make clean
-          make package FINALPACKAGE=1 LG_PLATFORM=ios12 ADDITIONAL_LDFLAGS="-fuse-ld=lld" 2>&1 | tee build.log
+          # theos looks for its own linux toolchain by default; point the compiler and linker
+          # at the system clang/lld so the arm64 Mach-O output can actually be linked
+          make package FINALPACKAGE=1 LG_PLATFORM=ios12 \
+            TARGET_CC=clang TARGET_CXX=clang++ TARGET_LD=clang++ \
+            ADDITIONAL_LDFLAGS="-fuse-ld=lld" 2>&1 | tee build.log
 
       - name: check package
         run: |
