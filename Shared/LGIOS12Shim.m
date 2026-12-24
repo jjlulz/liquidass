@@ -26,6 +26,8 @@ int __isPlatformVersionAtLeast(uint32_t platform, uint32_t major, uint32_t minor
 
 // Mirrors Hooks/Clock/LiteEditor.inc. The safe-mode bulletin and the export menu in Tweak.x
 // ask for localized strings, and that definition lives in a file the port does not build.
+// The preferences bundle carries its own richer version, so it opts out of this one.
+#if !defined(LG_IOS12_SHIM_SKIP_LOCALIZED)
 NSString *LGLocalized(NSString *key) {
     static NSBundle *base;
     static dispatch_once_t once;
@@ -52,6 +54,7 @@ NSString *LGLocalized(NSString *key) {
         localized = [base localizedStringForKey:key value:key table:nil];
     return localized ?: key;
 }
+#endif
 
 #pragma mark - UIKit compatibility
 
