@@ -5,7 +5,7 @@ BUNDLE_NAME = LiquidAssPrefs
 LG_PACKAGE_VERSION := $(shell sed -n 's/^Version: //p' ../control | head -n 1)
 
 PREF_LOCAL_FILES := $(wildcard *.m)
-PREF_SHARED_FILES := ../Shared/LGSharedSupport.m ../Shared/LGLiveBackdropView.m ../Shared/LGFramework.m
+PREF_SHARED_FILES := ../Shared/LGSharedSupport.m ../Shared/LGLiveBackdropView.m ../Shared/LGFramework.m ../Shared/LGMetalGlass.m
 ifeq ($(LG_PLATFORM),ios12)
 # UIKit compatibility stand-ins; compiles to nothing on other platforms. The bundle already
 # defines LGLocalized itself, so that half of the shim stays out of this link.
