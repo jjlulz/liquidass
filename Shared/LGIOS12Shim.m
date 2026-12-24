@@ -9,6 +9,21 @@
 #import <objc/runtime.h>
 #import "LGSharedDefs.h"
 
+// clang lowers every @available check to a call into Apple's compiler-rt helper. A Linux host
+// has no Apple runtime library to link against, so that symbol comes up undefined and the
+// dylib never links. A weak definition fills the gap when nothing better is available and is
+// silently ignored on a host that does provide the real one.
+__attribute__((weak, visibility("default")))
+int __isPlatformVersionAtLeast(uint32_t platform, uint32_t major, uint32_t minor, uint32_t patch) {
+    // 2 is iOS, 7 is the iOS simulator. Nothing in this tweak asks about another platform.
+    if (platform != 2 && platform != 7) return 0;
+
+    NSOperatingSystemVersion running = [[NSProcessInfo processInfo] operatingSystemVersion];
+    if ((uint32_t)running.majorVersion != major) return (uint32_t)running.majorVersion > major;
+    if ((uint32_t)running.minorVersion != minor) return (uint32_t)running.minorVersion > minor;
+    return (uint32_t)running.patchVersion >= patch;
+}
+
 // Mirrors Hooks/Clock/LiteEditor.inc. The safe-mode bulletin and the export menu in Tweak.x
 // ask for localized strings, and that definition lives in a file the port does not build.
 NSString *LGLocalized(NSString *key) {
