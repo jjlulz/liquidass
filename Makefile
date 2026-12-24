@@ -27,9 +27,16 @@ ifeq ($(LG_PLATFORM),ios12)
   # no third-party dev dependencies are needed once libSandy/backboardd are gone
   export USE_DEPS := 0
   # the port targets iOS 12 APIs only; newer-API references are either @available
-  # guarded or dead code on 12, so the availability warnings are just noise here
+  # guarded or dead code on 12, so the availability warnings are just noise here.
+  # LG_AUDIT_AVAILABILITY=1 flips them back on to list everything that would need a
+  # stand-in at runtime, which is how the compatibility layer gets its work list.
+  ifeq ($(LG_AUDIT_AVAILABILITY),1)
+  export ADDITIONAL_CFLAGS += -Wunguarded-availability -Wunguarded-availability-new -Wno-deprecated-declarations -DLG_IOS12_PORT=1
+  export ADDITIONAL_CCFLAGS += -Wunguarded-availability -Wunguarded-availability-new -Wno-deprecated-declarations -DLG_IOS12_PORT=1
+  else
   export ADDITIONAL_CFLAGS += -Wno-unguarded-availability -Wno-unguarded-availability-new -Wno-deprecated-declarations -DLG_IOS12_PORT=1
   export ADDITIONAL_CCFLAGS += -Wno-unguarded-availability -Wno-unguarded-availability-new -Wno-deprecated-declarations -DLG_IOS12_PORT=1
+  endif
 endif
 
 ifndef UNAME_S

@@ -71,6 +71,18 @@ jobs:
             TARGET_STRIP="${STRIP_BIN:-true}" \
             ADDITIONAL_LDFLAGS="-fuse-ld=lld" 2>&1 | tee build.log
 
+      - name: audit newer-than-12 APIs
+        if: always()
+        run: |
+          # Lists every API the port touches that is newer than iOS 12, so the compatibility
+          # layer can cover it. Informational only: the build itself silences these.
+          make clean >/dev/null 2>&1 || true
+          make LG_PLATFORM=ios12 LG_AUDIT_AVAILABILITY=1 \
+            TARGET_CC=clang TARGET_CXX=clang++ TARGET_LD=clang++ \
+            TARGET_STRIP=true ADDITIONAL_LDFLAGS="-fuse-ld=lld" 2>&1 \
+            | grep -oE "[A-Za-z_][A-Za-z0-9_]*( is only available on iOS [0-9.]+ or newer|: .*only available on iOS)" \
+            | sort -u | head -120 || true
+
       - name: check package
         run: |
           ls -la packages/ios12/
