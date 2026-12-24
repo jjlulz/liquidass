@@ -1,6 +1,8 @@
 name: ios12
 
-# Builds the iOS 12 port (rootful, arm64, 12.0 deployment target).
+# Builds the iOS 12 port (rootful, arm64, 12.0 deployment target) on Linux, where runners
+# are not scarce. Theos cross-compiles to arm64 with clang, lld links the Mach-O binary and
+# ldid fakesigns it.
 on:
   push:
     branches: [ios12]
@@ -14,12 +16,31 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - name: checkout
         uses: actions/checkout@v4
         with:
           submodules: recursive
+
+      - name: install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends make git curl unzip clang lld
+          clang --version
+          ld64.lld --version || true
+
+      - name: install ldid
+        run: |
+          if ! command -v ldid >/dev/null; then
+            sudo apt-get install -y --no-install-recommends ldid || {
+              sudo apt-get install -y --no-install-recommends libplist-dev libssl-dev pkg-config
+              git clone --depth 1 https://github.com/ProcursusTeam/ldid.git "$RUNNER_TEMP/ldid"
+              make -C "$RUNNER_TEMP/ldid" -j"$(nproc)"
+              sudo install -m 755 "$RUNNER_TEMP/ldid/ldid" /usr/local/bin/ldid
+            }
+          fi
+          ldid -v || true
 
       - name: setup theos
         uses: actions/checkout@v4
@@ -29,8 +50,7 @@ jobs:
           submodules: recursive
 
       - name: setup sdks
-        # archived sdks come down as a zip; the runners refuse the symlinks it contains,
-        # so the sdk repo is cloned instead and the sdks are copied out of the checkout
+        # the sdk archive trips over symlinks, so the repo is cloned and sdks copied out
         run: |
           git clone --depth 1 https://github.com/theos/sdks.git "$RUNNER_TEMP/theos-sdks"
           mkdir -p theos/sdks
@@ -40,13 +60,10 @@ jobs:
       - name: set THEOS env var
         run: echo "THEOS=$GITHUB_WORKSPACE/theos" >> $GITHUB_ENV
 
-      - name: install deps
-        run: |
-          brew install ldid make
-          echo "$(brew --prefix make)/libexec/gnubin" >> $GITHUB_PATH
-
       - name: build (ios12)
-        run: make clean package FINALPACKAGE=1 LG_PLATFORM=ios12 2>&1 | tee build.log
+        run: |
+          make clean
+          make package FINALPACKAGE=1 LG_PLATFORM=ios12 ADDITIONAL_LDFLAGS="-fuse-ld=lld" 2>&1 | tee build.log
 
       - name: check package
         run: |
@@ -62,6 +79,7 @@ jobs:
           path: build.log
 
       - name: upload package
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: liquidass-ios12
