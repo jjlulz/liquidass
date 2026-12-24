@@ -61,6 +61,14 @@ static UIColor *LGIOS12SystemBackgroundColor(id self, SEL _cmd) {
     return [UIColor whiteColor];
 }
 
+// CALayer gained cornerCurve on iOS 13; the glass code sets it on every layer it builds
+static void LGIOS12SetCornerCurve(id self, SEL _cmd, id curve) {
+}
+
+static id LGIOS12CornerCurve(id self, SEL _cmd) {
+    return nil;
+}
+
 static UIUserInterfaceStyle LGIOS12StyleGetter(id self, SEL _cmd) {
     return UIUserInterfaceStyleUnspecified;
 }
@@ -90,6 +98,10 @@ __attribute__((constructor)) static void LGIOS12InstallUIKitCompatibility(void) 
         LGIOS12AddClassMethod(color, @selector(tertiaryLabelColor), (IMP)LGIOS12TertiaryLabelColor);
         LGIOS12AddClassMethod(color, @selector(quaternaryLabelColor), (IMP)LGIOS12TertiaryLabelColor);
         LGIOS12AddClassMethod(color, @selector(systemBackgroundColor), (IMP)LGIOS12SystemBackgroundColor);
+
+        Class layer = NSClassFromString(@"CALayer");
+        LGIOS12AddInstanceMethod(layer, @selector(setCornerCurve:), (IMP)LGIOS12SetCornerCurve, "v@:@");
+        LGIOS12AddInstanceMethod(layer, @selector(cornerCurve), (IMP)LGIOS12CornerCurve, "@@:");
 
         SEL getter = @selector(overrideUserInterfaceStyle);
         SEL setter = @selector(setOverrideUserInterfaceStyle:);

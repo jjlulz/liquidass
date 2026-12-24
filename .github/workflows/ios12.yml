@@ -8,9 +8,13 @@ on:
     branches: [ios12]
   workflow_dispatch:
 
+concurrency:
+  group: ios12-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    runs-on: macos-27
+    runs-on: macos-latest
     steps:
       - name: checkout
         uses: actions/checkout@v4
