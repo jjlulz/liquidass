@@ -36,9 +36,12 @@ static UIWindow *sLGExportWindow = nil;
 static void LG_presentLogExport(void) {
     if (sLGExportWindow) return;
     UIWindowScene *scene = nil;
-    for (UIScene *candidate in UIApplication.sharedApplication.connectedScenes)
-        if ([candidate isKindOfClass:UIWindowScene.class] &&
-            candidate.activationState == UISceneActivationStateForegroundActive) { scene = (UIWindowScene *)candidate; break; }
+    if (@available(iOS 13.0, *)) {
+        for (UIScene *candidate in UIApplication.sharedApplication.connectedScenes)
+            if ([candidate isKindOfClass:UIWindowScene.class] &&
+                candidate.activationState == UISceneActivationStateForegroundActive) { scene = (UIWindowScene *)candidate; break; }
+    }
+    // iOS 12 has no scenes, so the export window is skipped and the logs are exported by file instead
     if (!scene) { LG_safeModeAlertLog(@"export: no foreground scene"); return; }
     // own window so it shows above whatever opens after unlock
     sLGExportWindow = [[UIWindow alloc] initWithWindowScene:scene];
