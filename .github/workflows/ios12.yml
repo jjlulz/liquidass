@@ -90,13 +90,20 @@ jobs:
         if: always()
         run: |
           # Lists every API the port touches that is newer than iOS 12, so the compatibility
-          # layer can cover it. Informational only: the build itself silences these.
+          # layer can cover it. Informational only: the build itself silences these. -k keeps
+          # going past the first file that fails so the list is complete.
           make clean >/dev/null 2>&1 || true
-          make LG_PLATFORM=ios12 LG_AUDIT_AVAILABILITY=1 \
+          make -k LG_PLATFORM=ios12 LG_AUDIT_AVAILABILITY=1 \
             TARGET_CC=clang TARGET_CXX=clang++ TARGET_LD=clang++ \
-            TARGET_STRIP=true ADDITIONAL_LDFLAGS="-fuse-ld=lld" 2>&1 \
-            | grep -oE "[A-Za-z_][A-Za-z0-9_]*( is only available on iOS [0-9.]+ or newer|: .*only available on iOS)" \
-            | sort -u | head -120 || true
+            TARGET_STRIP=true ADDITIONAL_LDFLAGS="-fuse-ld=lld" \
+            ADDITIONAL_CFLAGS="-Wno-error=unguarded-availability-new -Wno-error=unguarded-availability" \
+            > audit.log 2>&1 || true
+          echo "--- availability hits by API"
+          grep -oE "'[^']+' is only available on iOS [0-9.]+ or newer" audit.log \
+            | sort | uniq -c | sort -rn | head -120 || true
+          echo "--- files with availability hits"
+          grep -oE "^[^: ]+\.(m|x|mm):[0-9]+:[0-9]+: (error|warning):" audit.log \
+            | cut -d: -f1 | sort | uniq -c | sort -rn | head -30 || true
 
       - name: upload package
         if: success()
