@@ -1,5 +1,6 @@
 #import "LGSharedDefs.h"
 #import "LGSharedUI.h"
+#import "LGMetalGlass.h"
 #import <CoreMotion/CoreMotion.h>
 #import <QuartzCore/QuartzCore.h>
 #import <objc/message.h>
@@ -330,6 +331,7 @@ static CGImageRef LGInwardGlowImage(CGSize canvas, CGFloat radius) {
     CALayer         *_edge;
     CALayer         *_refractionLayer;
     CALayer         *_fallbackTintLayer;
+    UIView          *_metalGlassView;
     LGBlurView      *_nativeBlurView;
     BOOL             _backdropConfigured;
     BOOL             _filterAttached;
@@ -860,10 +862,37 @@ static CGImageRef LGInwardGlowImage(CGSize canvas, CGFloat radius) {
     _specularLayer.endPoint = CGPointMake(0.5 - dx, 0.5 - dy);
 }
 
-// Used when no refraction filter exists for this host (always the case on the iOS 12 port).
-// The glass keeps the stock blur installed by updateNativeBlurOverlayWithRadius and gets the
-// light/dark tint the filter would otherwise have supplied.
+// The iOS 12 port has no refraction filter, so the glass body is drawn by LiquidGlassKit's Metal
+// renderer when the package includes it. It samples the backdrop behind its own layer, which is
+// exactly what the stock blur underneath already provides.
+- (BOOL)lg_applyMetalGlass {
+    if (!LGMetalGlassAvailable()) return NO;
+
+    CGFloat radius = self.layer.cornerRadius;
+    if (!_metalGlassView) {
+        _metalGlassView = LGMetalGlassCreateView(radius, NO);
+        if (!_metalGlassView) return NO;
+        _metalGlassView.frame = self.bounds;
+        [self addSubview:_metalGlassView];
+    }
+
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    _metalGlassView.frame = self.bounds;
+    [CATransaction commit];
+    LGMetalGlassSetCornerRadius(_metalGlassView, radius);
+    // later passes add specular layers, so keep the glass body above them
+    [self bringSubviewToFront:_metalGlassView];
+    return YES;
+}
+
+// Used when the Metal renderer is not installed and no refraction filter exists for this host
+// (always the case on the iOS 12 port). The glass keeps the stock blur installed by
+// updateNativeBlurOverlayWithRadius and gets the light/dark tint the filter would otherwise
+// have supplied.
 - (void)lg_applyFallbackTint {
+    if ([self lg_applyMetalGlass]) return;
+
     const LGHostDefinition *host = _lgFilterType
         ? LGHostDefinitionForFilterType(_lgFilterType.UTF8String)
         : &kLGHostRegistry[LGHostIdentifierDefault];

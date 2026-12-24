@@ -76,6 +76,8 @@ jobs:
           ls -la packages/ios12/
           dpkg-deb -c packages/ios12/*.deb | head -40
           dpkg-deb -c packages/ios12/*.deb | grep -q "MobileSubstrate/DynamicLibraries/liquidass.dylib" || { echo "MISSING tweak dylib"; exit 1; }
+          dpkg-deb -c packages/ios12/*.deb | grep -q "PreferenceBundles/LiquidAssPrefs.bundle/LGK/LGKCore.dylib" || { echo "MISSING metal renderer"; exit 1; }
+          dpkg-deb -c packages/ios12/*.deb | grep -q "PreferenceBundles/LiquidAssPrefs.bundle/LGK/LiquidGlassFragment.metal" || { echo "MISSING metal shaders"; exit 1; }
 
       - name: upload build log
         if: always()
