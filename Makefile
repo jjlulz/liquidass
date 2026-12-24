@@ -16,6 +16,8 @@ THEOS_PACKAGE_SCHEME	?= rootless
 # iOS 12 devices are all arm64 (no arm64e) and every iOS 12 jailbreak is rootful,
 # so the rootless/roothide schemes and the arm64e slice do not apply here.
 LG_PLATFORM ?= default
+# subprojects branch on this too, and a plain ?= assignment does not reach them
+export LG_PLATFORM
 ifeq ($(LG_PLATFORM),ios12)
   export TARGET := iphone:clang:16.5:12.0
   export ARCHS  := arm64
