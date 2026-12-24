@@ -95,6 +95,108 @@ static void LGIOS12StyleSetter(id self, SEL _cmd, UIUserInterfaceStyle style) {
     // iOS 12 has a single appearance; nothing to override
 }
 
+// The rest of the dynamic system colours. iOS 12 has no appearance-aware colours, so each one
+// is flattened to the light-mode value it would have had.
+static UIColor *LGIOS12WhiteColor(id self, SEL _cmd) {
+    return [UIColor whiteColor];
+}
+
+static UIColor *LGIOS12GroupedBackgroundColor(id self, SEL _cmd) {
+    return [UIColor colorWithWhite:0.949 alpha:1.0];
+}
+
+static UIColor *LGIOS12SeparatorColor(id self, SEL _cmd) {
+    return [UIColor colorWithWhite:0.235 alpha:0.29];
+}
+
+static UIColor *LGIOS12PlaceholderColor(id self, SEL _cmd) {
+    return [UIColor colorWithWhite:0.235 alpha:0.3];
+}
+
+static UIColor *LGIOS12FillColor(id self, SEL _cmd) {
+    return [UIColor colorWithWhite:0.471 alpha:0.2];
+}
+
+static UIColor *LGIOS12SecondaryFillColor(id self, SEL _cmd) {
+    return [UIColor colorWithWhite:0.471 alpha:0.16];
+}
+
+static UIColor *LGIOS12TertiaryFillColor(id self, SEL _cmd) {
+    return [UIColor colorWithWhite:0.471 alpha:0.12];
+}
+
+static UIColor *LGIOS12QuaternaryFillColor(id self, SEL _cmd) {
+    return [UIColor colorWithWhite:0.471 alpha:0.08];
+}
+
+static UIColor *LGIOS12SystemIndigoColor(id self, SEL _cmd) {
+    return [UIColor colorWithRed:0.345 green:0.337 blue:0.839 alpha:1.0];
+}
+
+static UIColor *LGIOS12SystemGray2Color(id self, SEL _cmd) {
+    return [UIColor colorWithWhite:0.682 alpha:1.0];
+}
+
+static UIColor *LGIOS12SystemGray3Color(id self, SEL _cmd) {
+    return [UIColor colorWithWhite:0.780 alpha:1.0];
+}
+
+static UIColor *LGIOS12SystemGray4Color(id self, SEL _cmd) {
+    return [UIColor colorWithWhite:0.820 alpha:1.0];
+}
+
+static UIColor *LGIOS12SystemGray5Color(id self, SEL _cmd) {
+    return [UIColor colorWithWhite:0.898 alpha:1.0];
+}
+
+static UIColor *LGIOS12SystemGray6Color(id self, SEL _cmd) {
+    return [UIColor colorWithWhite:0.949 alpha:1.0];
+}
+
+// iOS 13 let a colour vary with the appearance. Without that, resolve the provider once against
+// the default appearance so the caller still gets a usable colour rather than a crash.
+static UIColor *LGIOS12DynamicProviderColor(id self, SEL _cmd, UIColor *(^provider)(UITraitCollection *)) {
+    if (!provider) return nil;
+    return provider(nil);
+}
+
+// SF Symbols arrived in iOS 13, so the pane's glyph helpers get nothing to draw. Nil is the
+// honest answer here: an empty image view lays out to nothing instead of killing Settings.
+static UIImage *LGIOS12NoSymbolImage(id self, SEL _cmd, NSString *name) {
+    return nil;
+}
+
+static UIImage *LGIOS12NoSymbolImageWithConfiguration(id self, SEL _cmd, NSString *name, id configuration) {
+    return nil;
+}
+
+// The pane asks for iOS 13 material blur styles, whose numbers mean nothing on 12. Left alone
+// UIBlurEffect builds a view it cannot render, so fold anything unknown onto regular.
+static IMP sLGIOS12OriginalEffectWithStyle;
+
+static UIBlurEffect *LGIOS12EffectWithStyle(id self, SEL _cmd, NSInteger style) {
+    if (style > 100) style = 4;
+    return ((UIBlurEffect *(*)(id, SEL, NSInteger))sLGIOS12OriginalEffectWithStyle)(self, _cmd, style);
+}
+
+// Navigation appearance objects only exist from iOS 13, so the pane hands nil to the navigation
+// item. Assigning it there would be an unrecognized selector; swallowing the assignment keeps
+// the stock navigation bar instead.
+static void LGIOS12IgnoreObject(id self, SEL _cmd, id value) {
+}
+
+// iOS 13 added a monospaced system font. Menlo is the closest thing on 12 and every iOS 12
+// device ships it, with the system font as a last resort.
+static UIFont *LGIOS12MonospacedFont(id self, SEL _cmd, CGFloat size, CGFloat weight) {
+    UIFont *font = [UIFont fontWithName:@"Menlo-Regular" size:size];
+    return font ?: [UIFont systemFontOfSize:size weight:weight];
+}
+
+static UIFont *LGIOS12MonospacedDigitFont(id self, SEL _cmd, CGFloat size, CGFloat weight) {
+    UIFont *font = [UIFont fontWithName:@"Menlo-Regular" size:size];
+    return font ?: [UIFont systemFontOfSize:size weight:weight];
+}
+
 static void LGIOS12AddClassMethod(Class cls, SEL selector, IMP implementation) {
     if (!cls || !selector || !implementation) return;
     if ([cls instancesRespondToSelector:selector]) return;
@@ -116,6 +218,46 @@ __attribute__((constructor)) static void LGIOS12InstallUIKitCompatibility(void) 
         LGIOS12AddClassMethod(color, @selector(tertiaryLabelColor), (IMP)LGIOS12TertiaryLabelColor);
         LGIOS12AddClassMethod(color, @selector(quaternaryLabelColor), (IMP)LGIOS12TertiaryLabelColor);
         LGIOS12AddClassMethod(color, @selector(systemBackgroundColor), (IMP)LGIOS12SystemBackgroundColor);
+
+        LGIOS12AddClassMethod(color, @selector(whiteColor), (IMP)LGIOS12WhiteColor);
+        LGIOS12AddClassMethod(color, @selector(systemGroupedBackgroundColor), (IMP)LGIOS12GroupedBackgroundColor);
+        LGIOS12AddClassMethod(color, @selector(secondarySystemGroupedBackgroundColor), (IMP)LGIOS12WhiteColor);
+        LGIOS12AddClassMethod(color, @selector(tertiarySystemBackgroundColor), (IMP)LGIOS12WhiteColor);
+        LGIOS12AddClassMethod(color, @selector(secondarySystemBackgroundColor), (IMP)LGIOS12GroupedBackgroundColor);
+        LGIOS12AddClassMethod(color, @selector(separatorColor), (IMP)LGIOS12SeparatorColor);
+        LGIOS12AddClassMethod(color, @selector(opaqueSeparatorColor), (IMP)LGIOS12SeparatorColor);
+        LGIOS12AddClassMethod(color, @selector(placeholderTextColor), (IMP)LGIOS12PlaceholderColor);
+        LGIOS12AddClassMethod(color, @selector(systemFillColor), (IMP)LGIOS12FillColor);
+        LGIOS12AddClassMethod(color, @selector(secondarySystemFillColor), (IMP)LGIOS12SecondaryFillColor);
+        LGIOS12AddClassMethod(color, @selector(tertiarySystemFillColor), (IMP)LGIOS12TertiaryFillColor);
+        LGIOS12AddClassMethod(color, @selector(quaternarySystemFillColor), (IMP)LGIOS12QuaternaryFillColor);
+        LGIOS12AddClassMethod(color, @selector(systemIndigoColor), (IMP)LGIOS12SystemIndigoColor);
+        LGIOS12AddClassMethod(color, @selector(systemGray2Color), (IMP)LGIOS12SystemGray2Color);
+        LGIOS12AddClassMethod(color, @selector(systemGray3Color), (IMP)LGIOS12SystemGray3Color);
+        LGIOS12AddClassMethod(color, @selector(systemGray4Color), (IMP)LGIOS12SystemGray4Color);
+        LGIOS12AddClassMethod(color, @selector(systemGray5Color), (IMP)LGIOS12SystemGray5Color);
+        LGIOS12AddClassMethod(color, @selector(systemGray6Color), (IMP)LGIOS12SystemGray6Color);
+        LGIOS12AddClassMethod(color, @selector(colorWithDynamicProvider:), (IMP)LGIOS12DynamicProviderColor);
+
+        Class image = NSClassFromString(@"UIImage");
+        LGIOS12AddClassMethod(image, @selector(systemImageNamed:), (IMP)LGIOS12NoSymbolImage);
+        LGIOS12AddClassMethod(image, @selector(systemImageNamed:withConfiguration:), (IMP)LGIOS12NoSymbolImageWithConfiguration);
+
+        Class blurEffect = NSClassFromString(@"UIBlurEffect");
+        Method effectMethod = class_getClassMethod(blurEffect, @selector(effectWithStyle:));
+        if (effectMethod && !sLGIOS12OriginalEffectWithStyle) {
+            sLGIOS12OriginalEffectWithStyle = method_setImplementation(effectMethod, (IMP)LGIOS12EffectWithStyle);
+        }
+
+        Class font = NSClassFromString(@"UIFont");
+        LGIOS12AddClassMethod(font, @selector(monospacedSystemFontOfSize:weight:), (IMP)LGIOS12MonospacedFont);
+        LGIOS12AddClassMethod(font, @selector(monospacedDigitSystemFontOfSize:weight:), (IMP)LGIOS12MonospacedDigitFont);
+
+        Class navigationItem = NSClassFromString(@"UINavigationItem");
+        for (NSString *name in @[ @"setStandardAppearance:", @"setScrollEdgeAppearance:",
+                                  @"setCompactAppearance:", @"setCompactScrollEdgeAppearance:" ]) {
+            LGIOS12AddInstanceMethod(navigationItem, NSSelectorFromString(name), (IMP)LGIOS12IgnoreObject, "v@:@");
+        }
 
         Class layer = NSClassFromString(@"CALayer");
         LGIOS12AddInstanceMethod(layer, @selector(setCornerCurve:), (IMP)LGIOS12SetCornerCurve, "v@:@");
