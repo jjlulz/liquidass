@@ -1,0 +1,71 @@
+name: ios12
+
+# Builds the iOS 12 port (rootful, arm64, 12.0 deployment target).
+on:
+  push:
+    branches: [ios12]
+  pull_request:
+    branches: [ios12]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: setup theos
+        uses: actions/checkout@v4
+        with:
+          repository: theos/theos
+          path: theos
+          submodules: recursive
+
+      - name: cache sdks
+        id: cache-sdks
+        uses: actions/cache@v4
+        with:
+          path: theos/sdks
+          key: theos-sdks-16.5-v1
+
+      - name: download sdks
+        if: steps.cache-sdks.outputs.cache-hit != 'true'
+        run: |
+          curl -LO https://github.com/theos/sdks/archive/master.zip
+          unzip -q master.zip
+          mkdir -p theos/sdks
+          mv sdks-master/*.sdk theos/sdks/
+          rm -rf master.zip sdks-master
+
+      - name: set THEOS env var
+        run: echo "THEOS=$GITHUB_WORKSPACE/theos" >> $GITHUB_ENV
+
+      - name: install deps
+        run: |
+          brew install ldid make
+          echo "$(brew --prefix make)/libexec/gnubin" >> $GITHUB_PATH
+
+      - name: build (ios12)
+        run: make clean package FINALPACKAGE=1 LG_PLATFORM=ios12 2>&1 | tee build.log
+
+      - name: check package
+        run: |
+          ls -la packages/ios12/
+          dpkg-deb -c packages/ios12/*.deb | head -40
+          dpkg-deb -c packages/ios12/*.deb | grep -q "MobileSubstrate/DynamicLibraries/liquidass.dylib" || { echo "MISSING tweak dylib"; exit 1; }
+
+      - name: upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+
+      - name: upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: liquidass-ios12
+          path: packages/ios12/*.deb
