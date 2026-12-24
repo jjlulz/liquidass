@@ -63,10 +63,12 @@ jobs:
       - name: build (ios12)
         run: |
           make clean
-          # theos looks for its own linux toolchain by default; point the compiler and linker
-          # at the system clang/lld so the arm64 Mach-O output can actually be linked
+          # theos looks for its own linux toolchain by default; point the compiler, linker and
+          # stripper at the system tools so the arm64 Mach-O output can be built
+          STRIP_BIN="$(command -v llvm-strip || true)"
           make package FINALPACKAGE=1 LG_PLATFORM=ios12 \
             TARGET_CC=clang TARGET_CXX=clang++ TARGET_LD=clang++ \
+            TARGET_STRIP="${STRIP_BIN:-true}" \
             ADDITIONAL_LDFLAGS="-fuse-ld=lld" 2>&1 | tee build.log
 
       - name: check package
