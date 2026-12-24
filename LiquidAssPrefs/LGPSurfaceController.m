@@ -23,6 +23,7 @@ static void LGAnimate(BOOL animated, NSTimeInterval duration, void (^changes)(vo
     if (!animated) return changes();
     [UIView animateWithDuration:duration delay:0.0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction animations:changes completion:nil];
 }
+static char kLGLegacyChoicesItemKey;
 static UIImageView *LGMakeChevron(void) {
     UIImageView *chevron = LGMakeSymbol(@"chevron.right", nil, UIColor.tertiaryLabelColor);
     LGSize(chevron, 12.0, 20.0);
@@ -771,6 +772,8 @@ static void LGRestartAssistiveTouchDaemon(void) {
         if (!selectedTitle && [value isEqual:current]) selectedTitle = title;
         if (!defaultTitle && [value isEqual:item[@"default"]]) defaultTitle = title;
         if (!value.length || !title.length) continue;
+        // UIAction is iOS 13 and later; without it the array insert below would throw
+        if (!NSClassFromString(@"UIAction")) continue;
         UIAction *action = [UIAction actionWithTitle:title image:nil identifier:nil handler:^(__unused UIAction *sender) {
             if (isLanguage) LGSetCurrentPrefsLanguageCode(value);
             else LGWritePreferenceObject(key, value);
@@ -781,11 +784,48 @@ static void LGRestartAssistiveTouchDaemon(void) {
             [strongSelf updateApplyBarAnimated:YES];
         }];
         action.state = [value isEqualToString:current] ? UIMenuElementStateOn : UIMenuElementStateOff;
-        [actions addObject:action];
+        if (action) [actions addObject:action];
     }
+    objc_setAssociatedObject(button, &kLGLegacyChoicesItemKey, item, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     LGSetMenuButtonTitle(button, selectedTitle ?: defaultTitle ?: @"", _accentColor);
+    if (!actions.count) {
+        // iOS 12 has no menus, so fall back to an action sheet with the same choices
+        [button removeTarget:self action:@selector(lg_presentLegacyChoices:) forControlEvents:UIControlEventTouchUpInside];
+        [button addTarget:self action:@selector(lg_presentLegacyChoices:) forControlEvents:UIControlEventTouchUpInside];
+        return;
+    }
     LGSetButtonPrimaryMenu(button, [UIMenu menuWithTitle:@"" children:actions]);
 }
+- (void)lg_presentLegacyChoices:(UIButton *)button {
+    NSDictionary *item = objc_getAssociatedObject(button, &kLGLegacyChoicesItemKey);
+    if (!item) return;
+    NSString *key = item[@"key"];
+    BOOL isLanguage = [key isEqualToString:kLGPrefsLanguageKey];
+    NSString *current = isLanguage ? LGCurrentPrefsLanguageCode() : [LGReadPreferenceObject(key, item[@"default"]) description];
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:item[@"title"] message:nil
+                                                           preferredStyle:UIAlertControllerStyleActionSheet];
+    __weak typeof(self) weakSelf = self;
+    __weak UIButton *weakButton = button;
+    for (NSDictionary *choice in item[@"choices"]) {
+        NSString *value = choice[@"value"], *title = choice[@"title"];
+        if (!value.length || !title.length) continue;
+        if ([value isEqual:current]) title = [@"✓ " stringByAppendingString:title];
+        [sheet addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+            if (isLanguage) LGSetCurrentPrefsLanguageCode(value);
+            else LGWritePreferenceObject(key, value);
+            typeof(self) strongSelf = weakSelf;
+            if (!strongSelf || !weakButton) return;
+            [strongSelf configureMenuButton:weakButton item:item];
+            if ([item[@"reload_on_change"] boolValue]) [strongSelf updateVisibleValueControlledItemsAnimated:YES];
+            [strongSelf updateApplyBarAnimated:YES];
+        }]];
+    }
+    [sheet addAction:[UIAlertAction actionWithTitle:LGLocalized(@"prefs.button.cancel") style:UIAlertActionStyleCancel handler:nil]];
+    sheet.popoverPresentationController.sourceView = button;
+    sheet.popoverPresentationController.sourceRect = button.bounds;
+    [self presentViewController:sheet animated:YES completion:nil];
+}
+
 - (UIView *)menuControlBodyForItem:(NSDictionary *)item {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
     button.tintColor = _accentColor;

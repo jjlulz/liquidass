@@ -62,11 +62,15 @@ BOOL LGViewIsCarPlay(UIView *view) {
     if (view.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomCarPlay) return YES;
     if (!window) return NO;
     NSString *windowClass = NSStringFromClass(window.class);
-    return window.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomCarPlay ||
+    if (window.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomCarPlay ||
         window.screen.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomCarPlay ||
-        [windowClass containsString:@"CarPlay"] || [windowClass hasPrefix:@"CP"] ||
-        [window.windowScene.session.role containsString:@"CarPlay"] ||
-        [NSStringFromClass(window.windowScene.class) containsString:@"CarPlay"];
+        [windowClass containsString:@"CarPlay"] || [windowClass hasPrefix:@"CP"]) return YES;
+    // UIWindow.windowScene arrived in iOS 13; asking for it on 12 is an unrecognized selector.
+    if (@available(iOS 13.0, *)) {
+        return [window.windowScene.session.role containsString:@"CarPlay"] ||
+            [NSStringFromClass(window.windowScene.class) containsString:@"CarPlay"];
+    }
+    return NO;
 }
 
 BOOL LGViewIsRTL(UIView *view) {
@@ -256,7 +260,9 @@ static dispatch_queue_t sLGLogQueue;
 static NSFileHandle *sLGLogHandle;
 
 static void LGCloseLogHandle(void) {
-    [sLGLogHandle closeAndReturnError:nil];
+    // the error-returning NSFileHandle methods are iOS 13 and later
+    if (@available(iOS 13.0, *)) [sLGLogHandle closeAndReturnError:nil];
+    else [sLGLogHandle closeFile];
     sLGLogHandle = nil;
 }
 
@@ -311,8 +317,17 @@ static void LGAppendLogLine(NSString *line) {
         if (fstat(sLGLogHandle.fileDescriptor, &st) == 0 && st.st_size > 2 * 1024 * 1024) return;
 
         NSError *handleError = nil;
-        [sLGLogHandle seekToEndReturningOffset:nil error:&handleError];
-        if (!handleError) [sLGLogHandle writeData:[line dataUsingEncoding:NSUTF8StringEncoding] error:&handleError];
+        if (@available(iOS 13.0, *)) {
+            [sLGLogHandle seekToEndReturningOffset:nil error:&handleError];
+            if (!handleError) [sLGLogHandle writeData:[line dataUsingEncoding:NSUTF8StringEncoding] error:&handleError];
+        } else {
+            @try {
+                [sLGLogHandle seekToEndOfFile];
+                [sLGLogHandle writeData:[line dataUsingEncoding:NSUTF8StringEncoding]];
+            } @catch (NSException *exception) {
+                handleError = [NSError errorWithDomain:@"LiquidAssLog" code:1 userInfo:@{NSLocalizedDescriptionKey: exception.reason ?: @"write failed"}];
+            }
+        }
 
         if (handleError) {
             LGCloseLogHandle();
