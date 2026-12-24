@@ -10,12 +10,14 @@ ifeq ($(LG_PLATFORM),ios12)
 # UIKit compatibility stand-ins; compiles to nothing on other platforms. The bundle already
 # defines LGLocalized itself, so that half of the shim stays out of this link.
 PREF_SHARED_FILES += ../Shared/LGIOS12Shim.m
-LiquidAssPrefs_CFLAGS += -DLG_IOS12_SHIM_SKIP_LOCALIZED
 endif
 LiquidAssPrefs_FILES = $(PREF_LOCAL_FILES) $(PREF_SHARED_FILES)
 LiquidAssPrefs_FRAMEWORKS = UIKit QuartzCore CoreText CoreGraphics CoreMotion
 LiquidAssPrefs_INSTALL_PATH = /Library/PreferenceBundles
 LiquidAssPrefs_CFLAGS = -fobjc-arc -I../Shared -DLG_PACKAGE_VERSION=@\"$(LG_PACKAGE_VERSION)\"
+ifeq ($(LG_PLATFORM),ios12)
+LiquidAssPrefs_CFLAGS += -DLG_IOS12_SHIM_SKIP_LOCALIZED
+endif
 ifeq ($(THEOS_TARGET_NAME),iphone_simulator)
 LiquidAssPrefs_LDFLAGS += -undefined dynamic_lookup
 else
