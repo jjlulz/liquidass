@@ -329,6 +329,7 @@ static CGImageRef LGInwardGlowImage(CGSize canvas, CGFloat radius) {
     CALayer         *_inwardGlowMask;
     CALayer         *_edge;
     CALayer         *_refractionLayer;
+    CALayer         *_fallbackTintLayer;
     LGBlurView      *_nativeBlurView;
     BOOL             _backdropConfigured;
     BOOL             _filterAttached;
@@ -357,6 +358,9 @@ static CGImageRef LGInwardGlowImage(CGSize canvas, CGFloat radius) {
 }
 
 - (BOOL)lg_wantsShaderRim {
+    // the shader rim is drawn by the refraction filter itself, so without it the rim has to
+    // come from the layer stack (see lg_layoutSpecular)
+    if (!LGLiquidGlassRefractionAvailable()) return NO;
 #if TARGET_OS_SIMULATOR && !defined(__x86_64__)
     return NO;
 #else
@@ -856,6 +860,37 @@ static CGImageRef LGInwardGlowImage(CGSize canvas, CGFloat radius) {
     _specularLayer.endPoint = CGPointMake(0.5 - dx, 0.5 - dy);
 }
 
+// Used when no refraction filter exists for this host (always the case on the iOS 12 port).
+// The glass keeps the stock blur installed by updateNativeBlurOverlayWithRadius and gets the
+// light/dark tint the filter would otherwise have supplied.
+- (void)lg_applyFallbackTint {
+    const LGHostDefinition *host = _lgFilterType
+        ? LGHostDefinitionForFilterType(_lgFilterType.UTF8String)
+        : &kLGHostRegistry[LGHostIdentifierDefault];
+    if (!host) return;
+
+    if (!_fallbackTintLayer) {
+        _fallbackTintLayer = [CALayer layer];
+        _fallbackTintLayer.masksToBounds = YES;
+        if (_refractionLayer && _refractionLayer != self.layer)
+            [self.layer insertSublayer:_fallbackTintLayer above:_refractionLayer];
+        else
+            [self.layer addSublayer:_fallbackTintLayer];
+    }
+
+    BOOL dark = LGTraitsAreDark(self.traitCollection);
+    NSString *hex = [NSString stringWithUTF8String:dark ? host->darkTintHex : host->lightTintHex];
+    UIColor *tint = hex.length ? LGColorFromRGBAHex(hex) : nil;
+
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    _fallbackTintLayer.frame = self.bounds;
+    _fallbackTintLayer.cornerRadius = self.layer.cornerRadius;
+    _fallbackTintLayer.maskedCorners = self.layer.maskedCorners;
+    _fallbackTintLayer.backgroundColor = (tint ?: UIColor.clearColor).CGColor;
+    [CATransaction commit];
+}
+
 - (void)applyFilters {
     CGRect bounds = self.bounds;
     CGFloat cornerRadius = self.layer.cornerRadius;
@@ -965,7 +1000,9 @@ static CGImageRef LGInwardGlowImage(CGSize canvas, CGFloat radius) {
             NSClassFromString(@"CAFilter"), NSSelectorFromString(@"filterWithType:"), wantType);
 
         if (!glassFilter) {
-            LGLog(@"glass#%u filterWithType nil (not registered yet?)", _lgId);
+            // no refraction filter for this host: keep the stock blur and draw the tint instead
+            [self lg_applyFallbackTint];
+            LGLog(@"glass#%u filterWithType nil, using blur + tint fallback", _lgId);
             return;
         }
 

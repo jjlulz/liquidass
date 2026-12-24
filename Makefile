@@ -77,11 +77,12 @@ include $(THEOS)/makefiles/common.mk
 TWEAK_NAME = liquidass
 
 ifeq ($(LG_PLATFORM),ios12)
-# the clock/poster editor stack is iOS 16 only and LGClockEditorField links libSandy
+# the clock/poster editor stack is iOS 16 only and LGClockEditorField links libSandy, so the
+# clock sources and the clock-only glass view are left out of the port
 liquidass_FILES     = $(abspath Tweak.x) \
                       $(wildcard Hooks/*.x) \
                       $(wildcard LiquidAssPrefs/LGPrefsLiquid*.m) $(abspath LiquidAssPrefs/LGDiagnosticsExport.m) \
-                      $(wildcard Shared/*.[xm])
+                      $(filter-out %LGClockGlassView.m,$(wildcard Shared/*.[xm]))
 else
 liquidass_FILES     = $(abspath Tweak.x) \
                       $(wildcard Hooks/*.x) $(wildcard Hooks/Clock/*.x) $(wildcard Hooks/Clock/*.m) \

@@ -26,6 +26,17 @@
 NSString *LGRendererJailbreakPath(NSString *path);
 #endif
 
+// The dylv.liquidglass.* refraction filters are registered inside backboardd by the
+// closed-source renderer component, which only ships for iOS 13 and newer. Where they are
+// absent the glass draws itself with the stock blur, a tint layer and the layer-drawn rim.
+static inline BOOL LGLiquidGlassRefractionAvailable(void) {
+#if defined(LG_IOS12_PORT)
+    return NO;
+#else
+    return YES;
+#endif
+}
+
 static inline NSString *LGPreferencesPath(void) {
 #if TARGET_OS_SIMULATOR
     const char *directory = getenv("SIMULATOR_SHARED_RESOURCES_DIRECTORY");
