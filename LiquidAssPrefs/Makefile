@@ -16,7 +16,8 @@ LiquidAssPrefs_FRAMEWORKS = UIKit QuartzCore CoreText CoreGraphics CoreMotion
 LiquidAssPrefs_INSTALL_PATH = /Library/PreferenceBundles
 LiquidAssPrefs_CFLAGS = -fobjc-arc -I../Shared -DLG_PACKAGE_VERSION=@\"$(LG_PACKAGE_VERSION)\"
 ifeq ($(LG_PLATFORM),ios12)
-LiquidAssPrefs_CFLAGS += -DLG_IOS12_SHIM_SKIP_LOCALIZED
+# the bundle relies on these flags directly, so pass them rather than trusting the global flags
+LiquidAssPrefs_CFLAGS += -DLG_IOS12_SHIM_SKIP_LOCALIZED -DLG_IOS12_PORT=1
 endif
 ifeq ($(THEOS_TARGET_NAME),iphone_simulator)
 LiquidAssPrefs_LDFLAGS += -undefined dynamic_lookup

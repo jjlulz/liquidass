@@ -17,6 +17,9 @@ static void LGPost(NSString *name) {
     [NSNotificationCenter.defaultCenter postNotificationName:name object:nil];
 }
 Class LGPrefsSwitchClass(void) {
+#if defined(LG_IOS12_PORT)
+    if (LGPrefsGlassSwitchAvailable()) return NSClassFromString(@"LGPrefsGlassSwitch") ?: [UISwitch class];
+#endif
     return NSClassFromString(@"LGPrefsLiquidSwitch") ?: [UISwitch class];
 }
 Class LGPrefsSliderClass(void) {

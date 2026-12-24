@@ -14,6 +14,11 @@ FOUNDATION_EXPORT NSString * const kLGPrefsLanguageKey;
 Class LGPrefsSwitchClass(void);
 Class LGPrefsSliderClass(void);
 
+// iOS 12 only: a UISwitch that draws with LiquidGlassKit's glass switch (or its fallback toggle).
+@interface LGPrefsGlassSwitch : UISwitch
+@end
+BOOL LGPrefsGlassSwitchAvailable(void);
+
 NSString *LGLocalized(NSString *key);
 NSString *LGPrefsAppName(void);
 NSString *LGFormatSliderValue(CGFloat value, NSInteger decimals);
